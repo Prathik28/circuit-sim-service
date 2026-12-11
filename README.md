@@ -8,7 +8,7 @@ page. The circuit is the two-stage op-amp from [gf180-opamp-autosizer](https://g
 
 **Python, FastAPI, SQLite, Docker, ngspice**
 
-![dashboard](docs/dashboard.jpg)
+![dashboard](docs/dashboard.png)
 
 ## Status: every check passes
 
