@@ -1,0 +1,27 @@
+# GF180_MODELS_DIR must point at models/ngspice of github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr
+x-sim: &sim
+  build: { context: ., target: run }
+  image: circuit-sim-service
+  volumes:
+    - simdata:/data
+    - ${GF180_MODELS_DIR:?set GF180_MODELS_DIR}:/models:ro
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *sim
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 10
+  worker:
+    <<: *sim
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      SIM_LEASE_SECONDS: "10"
+
+volumes:
+  simdata:

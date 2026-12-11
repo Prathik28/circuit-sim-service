@@ -1,0 +1,20 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      GF180_PDK: ${{ github.workspace }}/../gf180_pr
+    steps:
+      - uses: actions/checkout@v6
+      - name: Get the GF180MCU models (open PDK, Apache-2.0)
+        run: git clone --depth 1 https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr.git "$GF180_PDK"
+      - name: Unit, API and real-ngspice tests in Docker
+        run: make test GF180_MODELS_DIR="$GF180_PDK/models/ngspice"
+      - name: Start the whole stack with Compose
+        run: GF180_MODELS_DIR="$GF180_PDK/models/ngspice" docker compose up -d --build --scale worker=2 --wait
+      - name: End-to-end check, 45-corner job
+        run: python3 tests/smoke.py
+      - name: Logs
+        if: failure()
+        run: GF180_MODELS_DIR="$GF180_PDK/models/ngspice" docker compose logs --tail 50

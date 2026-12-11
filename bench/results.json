@@ -1,0 +1,35 @@
+{
+ "cpus": 4,
+ "runs_per_job": 400,
+ "throughput": [
+  {
+   "workers": 1,
+   "seconds_median_of_3": 106.46,
+   "sims_per_second": 3.8
+  },
+  {
+   "workers": 2,
+   "seconds_median_of_3": 50.569,
+   "sims_per_second": 7.9
+  },
+  {
+   "workers": 4,
+   "seconds_median_of_3": 19.46,
+   "sims_per_second": 20.6
+  }
+ ],
+ "cached_resubmit": {
+  "seconds": 0.019,
+  "cached": 400,
+  "status": "done"
+ },
+ "crash_test": {
+  "workers": 4,
+  "killed": 2,
+  "done_when_killed": 27,
+  "completed": 400,
+  "failed": 0,
+  "tasks_retried": 2,
+  "seconds": 48.375
+ }
+}

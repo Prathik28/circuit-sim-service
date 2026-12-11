@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Circuit simulation service</title>
+<style>
+ body{font:14px system-ui,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#1c1c1c}
+ h1{font-size:20px} button{padding:7px 14px;margin-right:8px;cursor:pointer}
+ table{border-collapse:collapse;width:100%;margin-top:12px} td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
+ tr.job{cursor:pointer} tr.job:hover{background:#f4f6fa} .done{color:#137333} .failed{color:#b3261e}
+ progress{width:120px} #detail{margin-top:20px} a{color:#0b57d0}
+</style></head><body>
+<h1>Circuit simulation service</h1>
+<p>Two-stage Miller op-amp, GF180MCU models, ngspice. <a href="/docs">API documentation</a></p>
+<button data-job='{"kind":"single"}'>Single run</button>
+<button data-job='{"kind":"pvt"}'>45-corner PVT</button>
+<button data-job='{"kind":"montecarlo","runs":200}'>Monte Carlo, 200</button>
+<button data-job='{"kind":"sweep","parameter":"cc","values":[0.5,0.6,0.8,1,1.4,2]}'>Sweep Cc</button>
+<table><thead><tr><th>Job</th><th>Type</th><th>Status</th><th>Progress</th><th>From cache</th><th>Time</th></tr></thead>
+<tbody id="jobs"></tbody></table>
+<div id="detail"></div>
+<script>
+let selected = null;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+async function api(url, opts) { const r = await fetch(url, opts); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+document.querySelectorAll('button[data-job]').forEach(b => b.onclick = async () => {
+  const j = await api('/jobs', {method:'POST', headers:{'Content-Type':'application/json'}, body:b.dataset.job});
+  selected = j.id; refresh();
+});
+async function refresh() {
+  const body = document.getElementById('jobs'), rows = [];
+  for (const j of await api('/jobs')) {
+    const tr = el('tr', undefined, 'job'); tr.onclick = () => { selected = j.id; refresh(); };
+    const p = el('progress'); p.max = j.total; p.value = j.done;
+    const cell = el('td'); cell.append(p, ` ${j.done}/${j.total}`);
+    tr.append(el('td', j.id), el('td', j.kind), el('td', j.status, j.status), cell, el('td', j.cached), el('td', j.seconds == null ? '' : j.seconds + ' s'));
+    rows.push(tr);
+  }
+  body.replaceChildren(...rows);
+  if (selected) show(await api(`/jobs/${selected}/results`));
+}
+function show(r) {
+  const box = document.getElementById('detail'), s = r.summary;
+  box.replaceChildren(el('h3', `Job ${r.job.id}: ${s.completed || 0} results, ${s.passed ?? 0} meet all specs`));
+  if (!s.completed) return;
+  const a = el('a', 'Download CSV'); a.href = `/jobs/${r.job.id}/results.csv`; box.append(a);
+  const t = el('table'), head = el('tr'); ['Metric','Min','Mean','Max','Spec'].forEach(h => head.append(el('th', h))); t.append(head);
+  for (const k of ['gain_db','gbw_mhz','pm_deg','sr_vus','power_mw','offset_mv']) {
+    const tr = el('tr'); [k, s[k].min.toFixed(2), s[k].mean.toFixed(2), s[k].max.toFixed(2), s.specs[k] || ''].forEach(v => tr.append(el('td', v))); t.append(tr);
+  }
+  box.append(t);
+}
+refresh(); setInterval(refresh, 1500);
+</script></body></html>
